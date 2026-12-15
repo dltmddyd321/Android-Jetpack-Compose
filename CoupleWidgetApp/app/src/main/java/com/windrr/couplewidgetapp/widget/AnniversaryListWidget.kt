@@ -67,7 +67,7 @@ class AnniversaryListWidget : GlanceAppWidget() {
                             )
                             Spacer(modifier = GlanceModifier.width(8.dp))
                             Text(
-                                text = "우리의 기념일",
+                                text = context.getString(R.string.widget_anniversary_title),
                                 style = TextStyle(
                                     color = ColorProvider(Color(0xFF5D4037)),
                                     fontWeight = FontWeight.Bold,
@@ -82,7 +82,7 @@ class AnniversaryListWidget : GlanceAppWidget() {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "등록된 기념일이 없어요",
+                                    text = context.getString(R.string.widget_anniversary_empty),
                                     style = TextStyle(color = ColorProvider(Color.Gray))
                                 )
                             }
@@ -165,7 +165,9 @@ class AnniversaryListWidget : GlanceAppWidget() {
     }
 
     private fun formatDate(millis: Long): String {
-        val formatter = java.text.SimpleDateFormat("MM월 dd일", java.util.Locale.KOREA)
+        val locale = java.util.Locale.getDefault()
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+        val formatter = java.text.SimpleDateFormat(pattern, locale)
         return formatter.format(java.util.Date(millis))
     }
 }

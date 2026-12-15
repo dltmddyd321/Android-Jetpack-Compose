@@ -15,7 +15,7 @@
     <string name="the_beginning">The Beginning</string>
     <string name="d_day_plus_format">+ %1$d days</string>
     <string name="d_day_minus_format">D%1$d</string>
-    <string name="start_date_label">Start Date</string>
+    <string name="start_date_label">Start date</string>
     <string name="date_placeholder">Select a date</string>
     <string name="btn_change_date">Change Date</string>
     <string name="fab_anniversary">Anniversary</string>
@@ -69,7 +69,7 @@
     <string name="guide_step2_desc">Search for and run LockStar.</string>
     <string name="guide_step3_title">Add D-Day Widget</string>
     <string name="guide_step3_desc">Tap the App Widget item to add this widget.</string>
-    <string name="btn_guide_start">Let\'s start! 💖</string>
+    <string name="btn_guide_start">Let\'s start!</string>
 
     <!-- Permissions -->
     <string name="dialog_title_permission">Permission Required</string>
@@ -80,7 +80,7 @@
     <string name="permission_card_title_needed">Auto-update needs permission</string>
     <string name="permission_card_desc_needed">To update D-Day at midnight,\nplease allow \'Alarms &amp; reminders\'.</string>
     <string name="btn_go_to_settings">Go to Settings</string>
-    <string name="permission_card_active">Updates every midnight ✨</string>
+    <string name="permission_card_active">Updates every midnight</string>
 
     <!-- Notifications -->
     <string name="noti_channel_name">Anniversary Alerts</string>
@@ -109,4 +109,21 @@
     <string name="language_ko">Korean</string>
     <string name="language_en">English</string>
     <string name="language_ja">Japanese</string>
+
+    <string name="desc_close">Close</string>
+    <string name="desc_edit">Edit</string>
+    <string name="title_edit_anniversary">Edit anniversary</string>
+    <string name="btn_edit_done">Save changes</string>
+    <string name="dialog_title_reset_anniversaries">Change the start date?</string>
+    <string name="dialog_desc_reset_anniversaries">Your anniversary list will be rebuilt from the new date. Anniversaries you added yourself will be removed too.</string>
+    <string name="btn_change_start_date">Change</string>
+    <string name="msg_anniversary_deleted">Anniversary deleted</string>
+    <string name="action_undo">Undo</string>
+    <string name="msg_anniversary_added">Anniversary added!</string>
+    <string name="msg_anniversary_updated">Anniversary updated!</string>
+    <string name="msg_load_failed">Couldn\'t load anniversaries. Please reopen this screen.</string>
+    <string name="msg_update_failed">Couldn\'t update the anniversary. Please try again.</string>
+    <string name="msg_anniversary_empty">No anniversaries yet. Add one above, or set a start date on the main screen to get every 100th day added automatically.</string>
+    <string name="widget_anniversary_title">Our anniversaries</string>
+    <string name="widget_anniversary_empty">No anniversaries yet</string>
 </resources>
