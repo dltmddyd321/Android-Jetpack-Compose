@@ -34,6 +34,14 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -83,7 +91,10 @@ import com.windrr.couplewidgetapp.anniversary.AnniversaryViewModelFactory
 import com.windrr.couplewidgetapp.anniversary.AppDatabase
 import com.windrr.couplewidgetapp.ui.theme.CoupleWidgetAppTheme
 import com.windrr.couplewidgetapp.ui.theme.MinimalAccent
+import com.windrr.couplewidgetapp.ui.theme.MinimalSnackbarAction
 import com.windrr.couplewidgetapp.ui.theme.MinimalBgColor
+import com.windrr.couplewidgetapp.ui.theme.MinimalOnAccent
+import com.windrr.couplewidgetapp.ui.theme.MinimalAccentText
 import com.windrr.couplewidgetapp.ui.theme.MinimalCardColor
 import com.windrr.couplewidgetapp.ui.theme.MinimalDeleteRed
 import com.windrr.couplewidgetapp.ui.theme.MinimalTextMain
@@ -100,7 +111,7 @@ class AnniversarySettingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
+            statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
                 android.graphics.Color.TRANSPARENT
             ),
@@ -149,11 +160,26 @@ fun AnniversaryManagementScreen(
         }
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
     LaunchedEffect(Unit) {
         viewModel.effect.collect { effect ->
             when (effect) {
                 is AnniversarySideEffect.ShowToast -> {
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, effect.messageRes, Toast.LENGTH_SHORT).show()
+                }
+
+                is AnniversarySideEffect.Deleted -> coroutineScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.msg_anniversary_deleted),
+                        actionLabel = context.getString(R.string.action_undo),
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.handleIntent(AnniversaryIntent.RestoreAnniversary(effect.item))
+                    }
                 }
             }
         }
@@ -263,11 +289,11 @@ fun AnniversaryManagementScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MinimalAccent,
+                                    focusedBorderColor = MinimalAccentText,
                                     unfocusedBorderColor = MinimalTextSub.copy(alpha = 0.3f),
-                                    focusedLabelColor = MinimalAccent,
+                                    focusedLabelColor = MinimalAccentText,
                                     unfocusedLabelColor = MinimalTextSub,
-                                    cursorColor = MinimalAccent,
+                                    cursorColor = MinimalAccentText,
                                     focusedTextColor = MinimalTextMain,
                                     unfocusedTextColor = MinimalTextMain
                                 ),
@@ -290,7 +316,7 @@ fun AnniversaryManagementScreen(
                                     Icon(
                                         Icons.Rounded.Star,
                                         contentDescription = null,
-                                        tint = MinimalAccent
+                                        tint = MinimalAccentText
                                     )
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Text(
@@ -322,11 +348,11 @@ fun AnniversaryManagementScreen(
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = MinimalAccent,
+                                        focusedBorderColor = MinimalAccentText,
                                         unfocusedBorderColor = MinimalTextSub.copy(alpha = 0.3f),
-                                        focusedLabelColor = MinimalAccent,
+                                        focusedLabelColor = MinimalAccentText,
                                         unfocusedLabelColor = MinimalTextSub,
-                                        cursorColor = MinimalAccent,
+                                        cursorColor = MinimalAccentText,
                                         focusedTextColor = MinimalTextMain,
                                         unfocusedTextColor = MinimalTextMain
                                     ),
@@ -369,7 +395,7 @@ fun AnniversaryManagementScreen(
                                     text = stringResource(R.string.btn_register),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
-                                    color = Color.White
+                                    color = MinimalOnAccent
                                 )
                             }
                         }
@@ -393,10 +419,21 @@ fun AnniversaryManagementScreen(
                         if (state.isLoading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = MinimalAccent,
+                                color = MinimalAccentText,
                                 strokeWidth = 2.dp
                             )
                         }
+                    }
+                }
+
+                if (sortedAnniversaries.isEmpty() && !state.isLoading) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.msg_anniversary_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MinimalTextSub,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                        )
                     }
                 }
 
@@ -435,7 +472,7 @@ fun AnniversaryManagementScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Delete,
                                         contentDescription = stringResource(R.string.desc_delete_icon),
-                                        tint = Color.White
+                                        tint = MinimalOnAccent
                                     )
                                 }
                             }
@@ -454,6 +491,16 @@ fun AnniversaryManagementScreen(
                 }
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(16.dp)
+        ) { data ->
+            Snackbar(snackbarData = data, actionColor = MinimalSnackbarAction)
+        }
     }
 
     // DatePicker
@@ -464,7 +511,7 @@ fun AnniversaryManagementScreen(
         MaterialTheme(
             colorScheme = MaterialTheme.colorScheme.copy(
                 primary = MinimalAccent,
-                onPrimary = Color.White,
+                onPrimary = MinimalOnAccent,
                 surface = MinimalCardColor,
                 onSurface = MinimalTextMain
             )
@@ -482,7 +529,7 @@ fun AnniversaryManagementScreen(
                         Text(
                             stringResource(R.string.confirm),
                             fontWeight = FontWeight.Bold,
-                            color = MinimalAccent
+                            color = MinimalAccentText
                         )
                     }
                 },
@@ -503,14 +550,14 @@ fun AnniversaryManagementScreen(
                         subheadContentColor = MinimalTextMain, // 상단 '2026년 2월' 글자색
                         navigationContentColor = MinimalTextMain, // 좌우 화살표 색상
                         yearContentColor = MinimalTextMain, // 연도 선택 시 일반 연도 색상
-                        currentYearContentColor = MinimalAccent, // 연도 선택 시 현재 연도 색상
-                        selectedYearContentColor = Color.White, // 연도 선택 시 선택된 연도 글자색
+                        currentYearContentColor = MinimalAccentText, // 연도 선택 시 현재 연도 색상
+                        selectedYearContentColor = MinimalOnAccent, // 연도 선택 시 선택된 연도 글자색
                         selectedYearContainerColor = MinimalAccent, // 연도 선택 시 선택된 연도 배경색
                         dayContentColor = MinimalTextMain, // 일반 날짜 글자색
-                        selectedDayContentColor = Color.White, // 선택된 날짜 글자색
+                        selectedDayContentColor = MinimalOnAccent, // 선택된 날짜 글자색
                         selectedDayContainerColor = MinimalAccent, // 선택된 날짜 배경색
-                        todayContentColor = MinimalAccent, // 오늘 날짜 글자색
-                        todayDateBorderColor = MinimalAccent // 오늘 날짜 테두리색
+                        todayContentColor = MinimalAccentText, // 오늘 날짜 글자색
+                        todayDateBorderColor = MinimalAccentText // 오늘 날짜 테두리색
                     )
                 )
             }
@@ -527,7 +574,7 @@ fun AnniversaryManagementScreen(
             containerColor = MinimalCardColor,
             title = {
                 Text(
-                    "기념일 수정",
+                    stringResource(R.string.title_edit_anniversary),
                     fontWeight = FontWeight.Bold,
                     color = MinimalTextMain
                 )
@@ -538,15 +585,15 @@ fun AnniversaryManagementScreen(
                     OutlinedTextField(
                         value = editTitle,
                         onValueChange = { editTitle = it },
-                        label = { Text("기념일 이름") },
+                        label = { Text(stringResource(R.string.label_anniversary_name)) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MinimalAccent,
+                            focusedBorderColor = MinimalAccentText,
                             unfocusedBorderColor = MinimalTextSub.copy(alpha = 0.3f),
-                            focusedLabelColor = MinimalAccent,
+                            focusedLabelColor = MinimalAccentText,
                             unfocusedLabelColor = MinimalTextSub,
-                            cursorColor = MinimalAccent,
+                            cursorColor = MinimalAccentText,
                             focusedTextColor = MinimalTextMain,
                             unfocusedTextColor = MinimalTextMain
                         ),
@@ -563,11 +610,11 @@ fun AnniversaryManagementScreen(
                             .padding(4.dp)
                     ) {
                         TabButton(
-                            text = "날짜 선택",
+                            text = stringResource(R.string.tab_select_date),
                             isSelected = editSelectedTab == 0
                         ) { editSelectedTab = 0 }
                         TabButton(
-                            text = "D-Day 입력",
+                            text = stringResource(R.string.tab_input_dday),
                             isSelected = editSelectedTab == 1
                         ) { editSelectedTab = 1 }
                     }
@@ -588,7 +635,7 @@ fun AnniversaryManagementScreen(
                             Icon(
                                 Icons.Rounded.Star,
                                 contentDescription = null,
-                                tint = MinimalAccent
+                                tint = MinimalAccentText
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
@@ -598,7 +645,7 @@ fun AnniversaryManagementScreen(
                             )
                         }
                         Text(
-                            text = "매년 반복됩니다",
+                            text = stringResource(R.string.msg_annual_repeat_desc),
                             style = MaterialTheme.typography.labelSmall,
                             color = MinimalTextSub,
                             modifier = Modifier.padding(top = 8.dp, start = 4.dp)
@@ -609,10 +656,10 @@ fun AnniversaryManagementScreen(
                             onValueChange = {
                                 if (it.all { char -> char.isDigit() }) editNumberInput = it
                             },
-                            label = { Text("며칠") },
+                            label = { Text(stringResource(R.string.label_how_many_days)) },
                             trailingIcon = {
                                 Text(
-                                    "일",
+                                    stringResource(R.string.suffix_day_unit),
                                     color = MinimalTextSub
                                 )
                             },
@@ -620,11 +667,11 @@ fun AnniversaryManagementScreen(
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MinimalAccent,
+                                focusedBorderColor = MinimalAccentText,
                                 unfocusedBorderColor = MinimalTextSub.copy(alpha = 0.3f),
-                                focusedLabelColor = MinimalAccent,
+                                focusedLabelColor = MinimalAccentText,
                                 unfocusedLabelColor = MinimalTextSub,
-                                cursorColor = MinimalAccent,
+                                cursorColor = MinimalAccentText,
                                 focusedTextColor = MinimalTextMain,
                                 unfocusedTextColor = MinimalTextMain
                             ),
@@ -659,7 +706,7 @@ fun AnniversaryManagementScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MinimalAccent)
                 ) {
-                    Text("수정 완료", color = Color.White)
+                    Text(stringResource(R.string.btn_edit_done), color = MinimalOnAccent)
                 }
             },
             dismissButton = {
@@ -667,7 +714,7 @@ fun AnniversaryManagementScreen(
                     showEditDialog = false
                     editItem = null
                 }) {
-                    Text("취소", color = MinimalTextSub)
+                    Text(stringResource(R.string.cancel), color = MinimalTextSub)
                 }
             },
             shape = RoundedCornerShape(16.dp)
@@ -682,7 +729,7 @@ fun AnniversaryManagementScreen(
         MaterialTheme(
             colorScheme = MaterialTheme.colorScheme.copy(
                 primary = MinimalAccent,
-                onPrimary = Color.White,
+                onPrimary = MinimalOnAccent,
                 surface = MinimalCardColor,
                 onSurface = MinimalTextMain
             )
@@ -697,12 +744,12 @@ fun AnniversaryManagementScreen(
                             editShowDatePicker = false
                         }
                     ) {
-                        Text("확인", fontWeight = FontWeight.Bold, color = MinimalAccent)
+                        Text(stringResource(R.string.confirm), fontWeight = FontWeight.Bold, color = MinimalAccentText)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { editShowDatePicker = false }) {
-                        Text("취소", color = MinimalTextSub)
+                        Text(stringResource(R.string.cancel), color = MinimalTextSub)
                     }
                 },
                 colors = DatePickerDefaults.colors(containerColor = MinimalCardColor)
@@ -717,14 +764,14 @@ fun AnniversaryManagementScreen(
                         subheadContentColor = MinimalTextMain,
                         navigationContentColor = MinimalTextMain,
                         yearContentColor = MinimalTextMain,
-                        currentYearContentColor = MinimalAccent,
-                        selectedYearContentColor = Color.White,
+                        currentYearContentColor = MinimalAccentText,
+                        selectedYearContentColor = MinimalOnAccent,
                         selectedYearContainerColor = MinimalAccent,
                         dayContentColor = MinimalTextMain,
-                        selectedDayContentColor = Color.White,
+                        selectedDayContentColor = MinimalOnAccent,
                         selectedDayContainerColor = MinimalAccent,
-                        todayContentColor = MinimalAccent,
-                        todayDateBorderColor = MinimalAccent
+                        todayContentColor = MinimalAccentText,
+                        todayDateBorderColor = MinimalAccentText
                     )
                 )
             }
@@ -745,7 +792,7 @@ fun RowScope.TabButton(text: String, isSelected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             text = text,
-            color = if (isSelected) MinimalAccent else MinimalTextSub,
+            color = if (isSelected) MinimalAccentText else MinimalTextSub,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
         )
     }
@@ -812,7 +859,7 @@ fun AnniversaryItemCard(
                     text = dDayString,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = if (dDay <= 0) MinimalAccent else MinimalTextSub
+                    color = if (dDay <= 0) MinimalAccentText else MinimalTextSub
                 )
 
                 IconButton(
@@ -821,7 +868,7 @@ fun AnniversaryItemCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
-                        contentDescription = "수정",
+                        contentDescription = stringResource(R.string.desc_edit),
                         tint = MinimalTextSub.copy(alpha = 0.7f),
                         modifier = Modifier.size(16.dp)
                     )

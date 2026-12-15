@@ -35,8 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AccountBox
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.AlertDialog
@@ -84,11 +82,12 @@ import com.github.skydoves.colorpicker.compose.ColorEnvelope
 import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 import com.windrr.couplewidgetapp.R
-import com.windrr.couplewidgetapp.activity.ui.theme.CoupleWidgetAppTheme
+import com.windrr.couplewidgetapp.ui.theme.CoupleWidgetAppTheme
 import com.windrr.couplewidgetapp.dday.dataStore
 import com.windrr.couplewidgetapp.ui.theme.MinimalAccent
 import com.windrr.couplewidgetapp.ui.theme.MinimalAccentLight
 import com.windrr.couplewidgetapp.ui.theme.MinimalBgColor
+import com.windrr.couplewidgetapp.ui.theme.MinimalAccentText
 import com.windrr.couplewidgetapp.ui.theme.MinimalCardColor
 import com.windrr.couplewidgetapp.ui.theme.MinimalTextMain
 import com.windrr.couplewidgetapp.ui.theme.MinimalTextSub
@@ -106,7 +105,7 @@ class WidgetSettingActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
+            statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
                 android.graphics.Color.TRANSPARENT
             ),
@@ -276,7 +275,7 @@ fun WidgetSettingScreen(onBackClick: () -> Unit) {
                                 UriImagePreview(uriString = savedImageUriString)
                             } else {
                                 Icon(
-                                    imageVector = Icons.Rounded.AccountCircle,
+                                    painter = painterResource(R.drawable.ic_photo_24),
                                     contentDescription = null,
                                     tint = MinimalTextSub,
                                     modifier = Modifier.size(24.dp)
@@ -411,7 +410,7 @@ fun WidgetSettingScreen(onBackClick: () -> Unit) {
                             .padding(vertical = 16.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.AccountBox, contentDescription = null, tint = MinimalAccent)
+                        Icon(painterResource(R.drawable.ic_photo_24), contentDescription = null, tint = MinimalAccentText)
                         Spacer(modifier = Modifier.width(16.dp))
                         Text(
                             text = stringResource(R.string.action_select_gallery),
@@ -571,14 +570,14 @@ fun LanguageOptionItem(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) MinimalAccent else MinimalTextMain,
+            color = if (selected) MinimalAccentText else MinimalTextMain,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
         if (selected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = null,
-                tint = MinimalAccent,
+                tint = MinimalAccentText,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -649,7 +648,7 @@ fun UriImagePreview(uriString: String) {
         )
     } else {
         Icon(
-            imageVector = Icons.Rounded.AccountCircle,
+            painter = painterResource(R.drawable.ic_photo_24),
             contentDescription = null,
             tint = MinimalTextSub,
             modifier = Modifier.size(24.dp)

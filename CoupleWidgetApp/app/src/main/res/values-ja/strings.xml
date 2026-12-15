@@ -71,7 +71,7 @@
     <string name="guide_step2_desc">LockStarを検索して実行してください。</string>
     <string name="guide_step3_title">D-Dayウィジェットを追加</string>
     <string name="guide_step3_desc">アプリウィジェット項目をタップして、このウィジェットを追加してください。</string>
-    <string name="btn_guide_start">始めましょう！ 💖</string>
+    <string name="btn_guide_start">始めましょう！</string>
 
     <!-- 権限関連 -->
     <string name="dialog_title_permission">必須権限のご案内</string>
@@ -82,7 +82,7 @@
     <string name="permission_card_title_needed">自動更新のために必要です</string>
     <string name="permission_card_desc_needed">深夜0時にD-Dayを更新するには、\n「アラームとリマインダー」権限を許可してください。</string>
     <string name="btn_go_to_settings">権限設定へ</string>
-    <string name="permission_card_active">毎日深夜0時に更新されます ✨</string>
+    <string name="permission_card_active">毎日深夜0時に更新されます</string>
 
     <!-- プッシュ通知 -->
     <string name="noti_channel_name">記念日通知</string>
@@ -111,4 +111,21 @@
     <string name="language_ko">韓国語</string>
     <string name="language_en">英語</string>
     <string name="language_ja">日本語</string>
+
+    <string name="desc_close">閉じる</string>
+    <string name="desc_edit">編集</string>
+    <string name="title_edit_anniversary">記念日を編集</string>
+    <string name="btn_edit_done">変更を保存</string>
+    <string name="dialog_title_reset_anniversaries">開始日を変更しますか？</string>
+    <string name="dialog_desc_reset_anniversaries">記念日リストが新しい日付で作り直されます。自分で追加した記念日も削除されます。</string>
+    <string name="btn_change_start_date">変更</string>
+    <string name="msg_anniversary_deleted">記念日を削除しました</string>
+    <string name="action_undo">元に戻す</string>
+    <string name="msg_anniversary_added">記念日を登録しました！</string>
+    <string name="msg_anniversary_updated">記念日を変更しました！</string>
+    <string name="msg_load_failed">記念日を読み込めませんでした。画面を開き直してください。</string>
+    <string name="msg_update_failed">記念日を変更できませんでした。もう一度お試しください。</string>
+    <string name="msg_anniversary_empty">まだ記念日がありません。上から追加するか、メイン画面で開始日を設定すると100日ごとの記念日が自動で追加されます。</string>
+    <string name="widget_anniversary_title">ふたりの記念日</string>
+    <string name="widget_anniversary_empty">記念日がまだありません</string>
 </resources>

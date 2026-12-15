@@ -1,6 +1,7 @@
 package com.windrr.couplewidgetapp.anniversary
 
 import androidx.lifecycle.ViewModel
+import com.windrr.couplewidgetapp.R
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,7 @@ class AnniversaryViewModel(
             is AnniversaryIntent.AddAnniversary -> addAnniversary(intent)
             is AnniversaryIntent.UpdateAnniversary -> updateAnniversary(intent)
             is AnniversaryIntent.DeleteAnniversary -> deleteAnniversary(intent.id)
+            is AnniversaryIntent.RestoreAnniversary -> restoreAnniversary(intent.item)
         }
     }
 
@@ -41,7 +43,7 @@ class AnniversaryViewModel(
                 _state.update { it.copy(anniversaries = items, isLoading = false) }
             } catch (e: Exception) {
                 _state.update { it.copy(isLoading = false) }
-                _effect.send(AnniversarySideEffect.ShowToast("로드 실패: ${e.message}"))
+                _effect.send(AnniversarySideEffect.ShowToast(R.string.msg_load_failed))
             }
         }
     }
@@ -56,7 +58,7 @@ class AnniversaryViewModel(
             dao.insert(newItem)
 
             loadAnniversaries()
-            _effect.send(AnniversarySideEffect.ShowToast("기념일이 등록되었습니다!"))
+            _effect.send(AnniversarySideEffect.ShowToast(R.string.msg_anniversary_added))
         }
     }
 
@@ -70,18 +72,31 @@ class AnniversaryViewModel(
                     dateCount = intent.dateCount
                 )
                 loadAnniversaries()
-                _effect.send(AnniversarySideEffect.ShowToast("기념일이 수정되었습니다!"))
+                _effect.send(AnniversarySideEffect.ShowToast(R.string.msg_anniversary_updated))
             } catch (e: Exception) {
-                _effect.send(AnniversarySideEffect.ShowToast("수정 실패: ${e.message}"))
+                _effect.send(AnniversarySideEffect.ShowToast(R.string.msg_update_failed))
             }
         }
     }
 
     private fun deleteAnniversary(id: Int) {
         viewModelScope.launch {
+            val deleted = _state.value.anniversaries.firstOrNull { it.id == id }
             dao.deleteById(id)
             loadAnniversaries()
-            _effect.send(AnniversarySideEffect.ShowToast("삭제되었습니다."))
+            if (deleted != null) {
+                _effect.send(AnniversarySideEffect.Deleted(deleted))
+            } else {
+                _effect.send(AnniversarySideEffect.ShowToast(R.string.msg_anniversary_deleted))
+            }
+        }
+    }
+
+    // 삭제 직후 되돌리기: 같은 id로 다시 넣는다
+    private fun restoreAnniversary(item: AnniversaryItem) {
+        viewModelScope.launch {
+            dao.insert(item)
+            loadAnniversaries()
         }
     }
 

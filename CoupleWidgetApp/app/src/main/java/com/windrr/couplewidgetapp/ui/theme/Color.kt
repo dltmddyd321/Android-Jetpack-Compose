@@ -1,25 +1,70 @@
 package com.windrr.couplewidgetapp.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+@Immutable
+data class PlovePalette(
+    val bg: Color,
+    val card: Color,
+    val textMain: Color,
+    val textSub: Color,
+    val accent: Color, // 버튼·강조 배경
+    val onAccent: Color, // accent 배경 위 글자 (대비 4.5:1 이상)
+    val accentText: Color, // bg·card 위 분홍 글자·아이콘 (대비 4.5:1 이상)
+    val accentLight: Color, // 연한 분홍 배경 (배지·스와치)
+    val deleteRed: Color,
+    val snackbarAction: Color // 스낵바(반전 배경) 위 액션 글자
+)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val LightPlovePalette = PlovePalette(
+    bg = Color(0xFFF7F8F9),
+    card = Color.White,
+    textMain = Color(0xFF333333),
+    textSub = Color(0xFF6E6E6E),
+    accent = Color(0xFF9E5A64),
+    onAccent = Color.White,
+    accentText = Color(0xFF9E5A64),
+    accentLight = Color(0xFFF8F0F1),
+    deleteRed = Color(0xFFE57373),
+    snackbarAction = Color(0xFFDDA6AE)
+)
 
-val LovelyPink = Color(0xFFFF8FAB)
-val SoftPeach = Color(0xFFFFC2D1)
-val CreamWhite = Color(0xFFFFF5F5)
-val WarmText = Color(0xFF5D4037)
-val SoftGray = Color(0xFF9E9E9E)
+val DarkPlovePalette = PlovePalette(
+    bg = Color(0xFF141213),
+    card = Color(0xFF221E20),
+    textMain = Color(0xFFEDE7E8),
+    textSub = Color(0xFFB5ABAD),
+    accent = Color(0xFFC48B93),
+    onAccent = Color(0xFF2A1F21),
+    accentText = Color(0xFFDDA6AE),
+    accentLight = Color(0xFF3A2A2E),
+    deleteRed = Color(0xFFE57373),
+    snackbarAction = Color(0xFF7E4450)
+)
 
-val MinimalDeleteRed = Color(0xFFE57373)
-val MinimalBgColor = Color(0xFFF7F8F9) // 아주 밝은 회색 바탕
-val MinimalCardColor = Color.White
-val MinimalTextMain = Color(0xFF333333) // 진한 텍스트
-val MinimalTextSub = Color(0xFF999999) // 연한 텍스트
-val MinimalAccent = Color(0xFFC48B93) // 인디 핑크 (스크린샷의 버튼 색상)
-val MinimalAccentLight = Color(0xFFF8F0F1) // 연한 인디 핑크 (버튼 배경)
+val LocalPlovePalette = staticCompositionLocalOf { LightPlovePalette }
+
+val MinimalBgColor: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.bg
+val MinimalCardColor: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.card
+val MinimalTextMain: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.textMain
+val MinimalTextSub: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.textSub
+val MinimalAccent: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.accent
+val MinimalOnAccent: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.onAccent
+val MinimalAccentText: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.accentText
+val MinimalAccentLight: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.accentLight
+val MinimalDeleteRed: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.deleteRed
+val MinimalSnackbarAction: Color
+    @Composable @ReadOnlyComposable get() = LocalPlovePalette.current.snackbarAction

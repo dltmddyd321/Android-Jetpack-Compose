@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,9 +35,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -120,6 +123,8 @@ import com.windrr.couplewidgetapp.ui.theme.CoupleWidgetAppTheme
 import com.windrr.couplewidgetapp.ui.theme.MinimalAccent
 import com.windrr.couplewidgetapp.ui.theme.MinimalAccentLight
 import com.windrr.couplewidgetapp.ui.theme.MinimalBgColor
+import com.windrr.couplewidgetapp.ui.theme.MinimalOnAccent
+import com.windrr.couplewidgetapp.ui.theme.MinimalAccentText
 import com.windrr.couplewidgetapp.ui.theme.MinimalCardColor
 import com.windrr.couplewidgetapp.ui.theme.MinimalTextMain
 import com.windrr.couplewidgetapp.ui.theme.MinimalTextSub
@@ -168,11 +173,7 @@ private fun formatMillisToDate(context: Context, millis: Long?): String {
     if (millis == null) return context.getString(R.string.date_placeholder)
 
     val locale = Locale.getDefault()
-    val pattern = if (locale.language == "ko") {
-        "yyyy년 MM월 dd일"
-    } else {
-        "MMM dd, yyyy"
-    }
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "yyyyMMMd")
 
     return try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -202,7 +203,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         MobileAds.initialize(this) {}
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
+            statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
                 android.graphics.Color.TRANSPARENT
             ),
@@ -243,8 +244,20 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                context.contentResolver.openInputStream(uri)?.use {
+                                    BitmapFactory.decodeStream(it, null, bounds)
+                                }
+                                val screen = context.resources.displayMetrics
+                                val longestScreenSide = maxOf(screen.widthPixels, screen.heightPixels)
+                                var sampleSize = 1
+                                while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= longestScreenSide) {
+                                    sampleSize *= 2
+                                }
+                                val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
                                 context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                                    val originalBitmap = BitmapFactory.decodeStream(inputStream)
+                                    val originalBitmap =
+                                        BitmapFactory.decodeStream(inputStream, null, decodeOptions)
                                     if (originalBitmap != null) {
                                         bgBitmap = if (rotation != 0f) {
                                             val matrix = Matrix().apply { postRotate(rotation) }
@@ -301,7 +314,7 @@ class MainActivity : ComponentActivity() {
                             AdMobBanner(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color.White)
+                                    .background(MinimalCardColor)
                                     .navigationBarsPadding()
                             )
                         }
@@ -349,6 +362,66 @@ fun DDaySettingsScreen(
     var isExactAlarmGranted by remember { mutableStateOf(true) }
     val showPermissionDialog = !isNotificationGranted || !isExactAlarmGranted
     var isLoading by remember { mutableStateOf(false) }
+    var pendingStartDate by remember { mutableStateOf<Long?>(null) }
+
+    // 새 시작 날짜를 저장하고, 그 날짜 기준으로 기념일 목록을 다시 만든다
+    val applyStartDate: (Long) -> Unit = { selectedDate ->
+        isLoading = true
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                                        saveStartDate(context, selectedDate)
+                                        val db = AppDatabase.getDatabase(context)
+                                        val dao = db.anniversaryDao()
+                                        val allItems = dao.getAll()
+                                        allItems.forEach { item -> dao.deleteById(item.id) }
+
+                                        val todayCalendar = Calendar.getInstance().apply {
+                                            set(Calendar.HOUR_OF_DAY, 0); set(
+                                            Calendar.MINUTE,
+                                            0
+                                        ); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                                        }
+                                        val todayThreshold = todayCalendar.timeInMillis
+
+                                        val date50 = calculateTargetDate(selectedDate, 50)
+                                        if (date50 >= todayThreshold) {
+                                            val title = context.getString(
+                                                R.string.anniversary_title_format,
+                                                50
+                                            )
+                                            dao.insert(
+                                                AnniversaryItem(
+                                                    title = title,
+                                                    dateMillis = date50,
+                                                    dateCount = 50
+                                                )
+                                            )
+                                        }
+                                        for (i in 1..20) {
+                                            val days = i * 100
+                                            val dateDays = calculateTargetDate(selectedDate, days)
+                                            if (dateDays >= todayThreshold) {
+                                                val title = context.getString(
+                                                    R.string.anniversary_title_format,
+                                                    days
+                                                )
+                                                dao.insert(
+                                                    AnniversaryItem(
+                                                        title = title,
+                                                        dateMillis = dateDays,
+                                                        dateCount = days
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        DDayGlanceWidget.updateAllWidgets(context)
+                }
+            } finally {
+                isLoading = false
+            }
+        }
+    }
 
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = savedDateMillis ?: System.currentTimeMillis(),
@@ -411,21 +484,22 @@ fun DDaySettingsScreen(
     }
 
     Box(modifier = modifier) {
-        // [수정] 상단 바 - 스크린샷과 동일한 배치 (좌측 가이드 텍스트 포함, 우측 설정)
+        Column(modifier = Modifier.fillMaxSize()) {
+        // 상단 바: 좌측 가이드, 우측 설정
         Row(
             modifier = Modifier
-                .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { showGuideDialog = true }
-                    .padding(4.dp)
+                    .padding(horizontal = 4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Info, // 스크린샷의 원형 느낌 아이콘
@@ -435,7 +509,7 @@ fun DDaySettingsScreen(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "위젯 설정 방법", // 텍스트 추가
+                    text = stringResource(R.string.widget_setup_guide),
                     style = MaterialTheme.typography.bodyMedium,
                     color = subContentColor
                 )
@@ -455,30 +529,41 @@ fun DDaySettingsScreen(
             }
         }
 
-        // [수정] 중앙 컨텐츠 영역
+        // 중앙 컨텐츠 영역: 큰 글씨에서도 잘리지 않게 스크롤하고, 기념일 버튼에 가리지 않게 아래 여백을 둔다
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
         Column(
             modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 24.dp),
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(start = 24.dp, end = 24.dp, bottom = FAB_CLEARANCE),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. 하트 아이콘 (스크린샷처럼 아웃라인 형태)
             Icon(
                 imageVector = Icons.Rounded.FavoriteBorder,
-                contentDescription = "Heart",
+                contentDescription = null,
                 tint = subContentColor.copy(alpha = 0.7f),
                 modifier = Modifier.size(48.dp)
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // 2. 타이틀 (우리가 사랑한 지 ✏️)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { showTitleDialog = true }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .clickable(onClickLabel = stringResource(R.string.desc_edit_title)) {
+                        showTitleDialog = true
+                    }
+                    .padding(horizontal = 8.dp)
             ) {
                 Text(
                     text = storedTitle,
@@ -516,12 +601,12 @@ fun DDaySettingsScreen(
                 color = contentColor
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // 4. 날짜 설정 카드 (스크린샷 스타일 완벽 반영)
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = if (hasBackgroundImage) Color.White.copy(alpha = 0.85f) else MinimalCardColor
+                    containerColor = if (hasBackgroundImage) MinimalCardColor.copy(alpha = 0.85f) else MinimalCardColor
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = if (hasBackgroundImage) 0.dp else 4.dp),
                 shape = RoundedCornerShape(24.dp),
@@ -534,11 +619,8 @@ fun DDaySettingsScreen(
                     val dateText = formatMillisToDate(context, savedDateMillis)
 
                     Text(
-                        text = "START DATE",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            letterSpacing = 2.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
+                        text = stringResource(R.string.start_date_label),
+                        style = MaterialTheme.typography.labelLarge,
                         color = MinimalTextSub
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -557,7 +639,7 @@ fun DDaySettingsScreen(
                     OutlinedButton(
                         onClick = { showDatePicker = true },
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MinimalAccent
+                            contentColor = MinimalAccentText
                         ),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
@@ -566,7 +648,7 @@ fun DDaySettingsScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DateRange,
@@ -574,12 +656,12 @@ fun DDaySettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "날짜 변경하기", fontWeight = FontWeight.Medium)
+                        Text(text = stringResource(R.string.btn_change_date), fontWeight = FontWeight.Medium)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // 5. 하단 꾸밈 텍스트 (선과 함께)
             Row(
@@ -591,9 +673,10 @@ fun DDaySettingsScreen(
                     color = subContentColor.copy(alpha = 0.3f)
                 )
                 Text(
-                    text = " 매일 자정, 추억이 갱신됩니다 ✨ ",
+                    text = stringResource(R.string.permission_card_active),
                     style = MaterialTheme.typography.bodySmall,
-                    color = subContentColor
+                    color = subContentColor,
+                    modifier = Modifier.padding(horizontal = 8.dp)
                 )
                 HorizontalDivider(
                     modifier = Modifier.weight(1f),
@@ -601,7 +684,7 @@ fun DDaySettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // 권한 체크 알림 (필요 시에만 표시)
             if (showPermissionDialog) {
@@ -617,8 +700,10 @@ fun DDaySettingsScreen(
                 )
             }
         }
+        }
+        }
 
-        // [수정] 우측 하단 기념일 원형 FAB (스크린샷 스타일)
+        // 우측 하단 기념일 원형 FAB
         FloatingActionButton(
             onClick = {
                 val intent = Intent(context, AnniversarySettingActivity::class.java)
@@ -626,12 +711,12 @@ fun DDaySettingsScreen(
                 context.startActivity(intent)
             },
             containerColor = MinimalAccent,
-            contentColor = Color.White,
+            contentColor = MinimalOnAccent,
             shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(24.dp)
-                .size(68.dp)
+                .sizeIn(minWidth = 68.dp, minHeight = 68.dp)
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -644,7 +729,7 @@ fun DDaySettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "기념일",
+                    text = stringResource(R.string.fab_anniversary),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -676,7 +761,7 @@ fun DDaySettingsScreen(
         MaterialTheme(
             colorScheme = MaterialTheme.colorScheme.copy(
                 primary = MinimalAccent, // 포인트 색상 적용
-                onPrimary = Color.White,
+                onPrimary = MinimalOnAccent,
                 surface = MinimalCardColor,
                 onSurface = MinimalTextMain
             )
@@ -687,65 +772,21 @@ fun DDaySettingsScreen(
                     TextButton(
                         onClick = {
                             showDatePicker = false
-                            isLoading = true
+                            val selectedDate =
+                                datePickerState.selectedDateMillis ?: System.currentTimeMillis()
                             coroutineScope.launch {
-                                val selectedDate =
-                                    datePickerState.selectedDateMillis ?: System.currentTimeMillis()
-                                try {
-                                    withContext(Dispatchers.IO) {
-                                        saveStartDate(context, selectedDate)
-                                        val db = AppDatabase.getDatabase(context)
-                                        val dao = db.anniversaryDao()
-                                        val allItems = dao.getAll()
-                                        allItems.forEach { item -> dao.deleteById(item.id) }
-
-                                        val todayCalendar = Calendar.getInstance().apply {
-                                            set(Calendar.HOUR_OF_DAY, 0); set(
-                                            Calendar.MINUTE,
-                                            0
-                                        ); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-                                        }
-                                        val todayThreshold = todayCalendar.timeInMillis
-
-                                        val date50 = calculateTargetDate(selectedDate, 50)
-                                        if (date50 >= todayThreshold) {
-                                            val title = context.getString(
-                                                R.string.anniversary_title_format,
-                                                50
-                                            )
-                                            dao.insert(
-                                                AnniversaryItem(
-                                                    title = title,
-                                                    dateMillis = date50,
-                                                    dateCount = 50
-                                                )
-                                            )
-                                        }
-                                        for (i in 1..20) {
-                                            val days = i * 100
-                                            val dateDays = calculateTargetDate(selectedDate, days)
-                                            if (dateDays >= todayThreshold) {
-                                                val title = context.getString(
-                                                    R.string.anniversary_title_format,
-                                                    days
-                                                )
-                                                dao.insert(
-                                                    AnniversaryItem(
-                                                        title = title,
-                                                        dateMillis = dateDays,
-                                                        dateCount = days
-                                                    )
-                                                )
-                                            }
-                                        }
-                                        DDayGlanceWidget.updateAllWidgets(context)
-                                    }
-                                } finally {
-                                    isLoading = false
+                                val hasAnniversaries = withContext(Dispatchers.IO) {
+                                    AppDatabase.getDatabase(context).anniversaryDao().getAll()
+                                        .isNotEmpty()
+                                }
+                                if (hasAnniversaries) {
+                                    pendingStartDate = selectedDate
+                                } else {
+                                    applyStartDate(selectedDate)
                                 }
                             }
                         }
-                    ) { Text(stringResource(R.string.confirm), color = MinimalAccent) }
+                    ) { Text(stringResource(R.string.confirm), color = MinimalAccentText) }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDatePicker = false }) {
@@ -764,14 +805,14 @@ fun DDaySettingsScreen(
                         subheadContentColor = MinimalTextMain, // 상단 '2026년 2월' 글자색
                         navigationContentColor = MinimalTextMain, // 좌우 화살표 색상
                         yearContentColor = MinimalTextMain, // 연도 선택 시 일반 연도 색상
-                        currentYearContentColor = MinimalAccent, // 연도 선택 시 현재 연도 색상
-                        selectedYearContentColor = Color.White, // 연도 선택 시 선택된 연도 글자색
+                        currentYearContentColor = MinimalAccentText, // 연도 선택 시 현재 연도 색상
+                        selectedYearContentColor = MinimalOnAccent, // 연도 선택 시 선택된 연도 글자색
                         selectedYearContainerColor = MinimalAccent, // 연도 선택 시 선택된 연도 배경색
                         dayContentColor = MinimalTextMain, // 일반 날짜 글자색
-                        selectedDayContentColor = Color.White, // 선택된 날짜 글자색
+                        selectedDayContentColor = MinimalOnAccent, // 선택된 날짜 글자색
                         selectedDayContainerColor = MinimalAccent, // 선택된 날짜 배경색
-                        todayContentColor = MinimalAccent, // 오늘 날짜 글자색
-                        todayDateBorderColor = MinimalAccent // 오늘 날짜 테두리색
+                        todayContentColor = MinimalAccentText, // 오늘 날짜 글자색
+                        todayDateBorderColor = MinimalAccentText // 오늘 날짜 테두리색
                     )
                 )
             }
@@ -798,9 +839,9 @@ fun DDaySettingsScreen(
                         onValueChange = { if (it.length <= 15) tempTitle = it },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MinimalAccent,
+                            focusedBorderColor = MinimalAccentText,
                             unfocusedBorderColor = MinimalTextSub.copy(alpha = 0.5f),
-                            cursorColor = MinimalAccent,
+                            cursorColor = MinimalAccentText,
                             focusedTextColor = MinimalTextMain,
                             unfocusedTextColor = MinimalTextMain
                         )
@@ -839,11 +880,53 @@ fun DDaySettingsScreen(
         )
     }
 
+    // 기존 기념일이 있을 때 시작 날짜를 바꾸면 목록이 다시 만들어진다는 것을 먼저 알린다
+    pendingStartDate?.let { date ->
+        AlertDialog(
+            onDismissRequest = { pendingStartDate = null },
+            containerColor = MinimalCardColor,
+            title = {
+                Text(
+                    stringResource(R.string.dialog_title_reset_anniversaries),
+                    fontWeight = FontWeight.Bold,
+                    color = MinimalTextMain
+                )
+            },
+            text = {
+                Text(
+                    stringResource(R.string.dialog_desc_reset_anniversaries),
+                    color = MinimalTextSub
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingStartDate = null
+                    applyStartDate(date)
+                }) {
+                    Text(
+                        stringResource(R.string.btn_change_start_date),
+                        fontWeight = FontWeight.Bold,
+                        color = MinimalAccentText
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingStartDate = null }) {
+                    Text(stringResource(R.string.cancel), color = MinimalTextSub)
+                }
+            },
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+
     // 3. 가이드 다이얼로그 (색상 미니멀하게 조정)
     if (showGuideDialog) {
         Dialog(
             onDismissRequest = { showGuideDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
         ) {
             Surface(modifier = Modifier.fillMaxSize(), color = MinimalBgColor) {
                 Column(
@@ -869,7 +952,7 @@ fun DDaySettingsScreen(
                         }) {
                             Icon(
                                 Icons.Rounded.Close,
-                                contentDescription = "닫기",
+                                contentDescription = stringResource(R.string.desc_close),
                                 tint = MinimalTextSub
                             )
                         }
@@ -884,14 +967,6 @@ fun DDaySettingsScreen(
                             .padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(40.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState())
-                                .padding(24.dp),
-                            verticalArrangement = Arrangement.spacedBy(40.dp)
-                        ) {
                             GuidePageItem(
                                 1,
                                 stringResource(R.string.guide_step1_title),
@@ -916,17 +991,18 @@ fun DDaySettingsScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = MinimalAccent),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp),
+                                    .heightIn(min = 50.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text(stringResource(R.string.btn_guide_start), fontSize = 16.sp) }
                             Spacer(modifier = Modifier.height(24.dp))
-                        }
                     }
                 }
             }
         }
     }
 }
+
+private val FAB_CLEARANCE = 100.dp
 
 @Composable
 fun GuidePageItem(step: Int, title: String, description: String, @DrawableRes imageResId: Int) {
@@ -939,7 +1015,7 @@ fun GuidePageItem(step: Int, title: String, description: String, @DrawableRes im
             Text(
                 stringResource(R.string.step_format, step),
                 style = MaterialTheme.typography.labelMedium,
-                color = MinimalAccent,
+                color = MinimalAccentText,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -987,7 +1063,7 @@ fun ExactAlarmPermissionCheck(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.8f))
+            .background(MinimalCardColor.copy(alpha = 0.85f))
             .border(1.dp, MinimalTextSub.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -1003,7 +1079,7 @@ fun ExactAlarmPermissionCheck(
                 onClick = onRequestNotificationPermission,
                 colors = ButtonDefaults.buttonColors(containerColor = MinimalAccent),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.heightIn(min = 40.dp),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(stringResource(R.string.btn_allow_notification), fontSize = 13.sp)
@@ -1026,7 +1102,7 @@ fun ExactAlarmPermissionCheck(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MinimalAccent),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.heightIn(min = 40.dp),
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(stringResource(R.string.btn_allow_permission), fontSize = 13.sp)
