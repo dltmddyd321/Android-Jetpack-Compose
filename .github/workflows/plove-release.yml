@@ -1,0 +1,54 @@
+name: Plove Release
+
+# plove-v1.3 같은 태그를 푸시하면 내부 테스트 트랙에 올라간다.
+# 수동 실행(promote)은 내부 테스트에 올린 버전을 프로덕션으로 승격한다. completed면 심사로 넘어간다.
+on:
+  push:
+    tags: ['plove-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 승격할 버전 (예 1.3)
+        required: true
+      status:
+        description: completed는 심사 제출, draft는 Play Console에서 직접 출시
+        type: choice
+        default: draft
+        options: [draft, completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plove-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+    steps:
+      - id: v
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          VERSION="${VERSION#plove-v}"
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Bad version '$VERSION'"; exit 1; }
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: version
+    uses: dltmddyd321/seungyong-ai-kit/.github/workflows/android-play-release.yml@3e42e745875154e351d56abe51c210a014c079f3
+    with:
+      mode: ${{ github.event_name == 'push' && 'upload' || 'promote' }}
+      package-name: com.windrr.couplewidgetapp
+      version-name: ${{ needs.version.outputs.name }}
+      project-dir: CoupleWidgetApp
+      whatsnew-dir: CoupleWidgetApp/distribution/whatsnew
+      status: ${{ inputs.status || 'completed' }}
+    secrets:
+      KEYSTORE_BASE64: ${{ secrets.PLOVE_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.PLOVE_KEYSTORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.PLOVE_KEY_PASSWORD }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
